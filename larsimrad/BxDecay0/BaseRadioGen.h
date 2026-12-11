@@ -177,6 +177,14 @@ namespace evgen {
     TF1* m_distrib_ypos{nullptr};
     TF1* m_distrib_zpos{nullptr};
 
+    float m_distrib_xpos_step; ///< Step size for the x distribution (cm)
+    float m_distrib_ypos_step; ///< Step size for the y distribution (cm)
+    float m_distrib_zpos_step; ///< Step size for the z distribution (cm)
+
+    int m_distrib_xpos_npx; ///< Number of points for the x distribution TF1
+    int m_distrib_ypos_npx; ///< Number of points for the y distribution TF1
+    int m_distrib_zpos_npx; ///< Number of points for the z distribution TF1
+
     int m_nevent{0};
     std::map<int, TH2D*> m_pos_xy_TH2D{};
     std::map<int, TH2D*> m_pos_xz_TH2D{};
@@ -286,8 +294,11 @@ namespace evgen {
     , m_volume_rand_present{pset.has_key("volume_rand")}
     , m_max_tries_event{pset.get<size_t>("max_tries_event", 1'000'000)}
     , m_max_tries_rate_calculation{pset.get<size_t>("max_tries_rate_calculation", 40'000'000)}
-    , m_target_n_point_rate_calculation{
-        pset.get<size_t>("target_n_point_rate_calculation", 100'000)}
+    , m_target_n_point_rate_calculation{pset.get<size_t>("target_n_point_rate_calculation",
+                                                         100'000)}
+    , m_distrib_xpos_step{pset.get<float>("distrib_x_step", 1.0)}
+    , m_distrib_ypos_step{pset.get<float>("distrib_y_step", 1.0)}
+    , m_distrib_zpos_step{pset.get<float>("distrib_z_step", 1.0)}
   {
     produces<std::vector<simb::MCTruth>>();
     produces<sumdata::RunData, art::InRun>();
@@ -391,12 +402,21 @@ namespace evgen {
     auto rand = CLHEP::RandFlat(m_engine);
     gRandom->SetSeed(rand.fireInt(std::numeric_limits<long>::max()));
 
-    if (pset.has_key("distrib_x"))
+    if (pset.has_key("distrib_x")) {
       m_distrib_xpos = new TF1("distrib_x", pset.get<std::string>("distrib_x").c_str(), m_X0, m_X1);
-    if (pset.has_key("distrib_y"))
+      m_distrib_xpos_npx = std::round((m_X1 - m_X0) / m_distrib_xpos_step);
+      m_distrib_xpos->SetNpx(m_distrib_xpos_npx);
+    }
+    if (pset.has_key("distrib_y")) {
       m_distrib_ypos = new TF1("distrib_y", pset.get<std::string>("distrib_y").c_str(), m_Y0, m_Y1);
-    if (pset.has_key("distrib_z"))
+      m_distrib_ypos_npx = std::round((m_Y1 - m_Y0) / m_distrib_ypos_step);
+      m_distrib_ypos->SetNpx(m_distrib_ypos_npx);
+    }
+    if (pset.has_key("distrib_z")) {
       m_distrib_zpos = new TF1("distrib_z", pset.get<std::string>("distrib_z").c_str(), m_Z0, m_Z1);
+      m_distrib_zpos_npx = std::round((m_Z1 - m_Z0) / m_distrib_zpos_step);
+      m_distrib_zpos->SetNpx(m_distrib_zpos_npx);
+    }
   }
 
   inline void BaseRadioGen::CalculateActiveVolumeFromAllNodes()
